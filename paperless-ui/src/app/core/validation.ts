@@ -1,9 +1,7 @@
 import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 
-// Clientside Validtaion mirrors Backend-validation attributes
 export const MAX_LENGTH = 255;
 
-// checks whitespace only input; ".required" allows only whitespace input
 export const notBlank: ValidatorFn = (control: AbstractControl): ValidationErrors | null =>
   typeof control.value === 'string' && control.value.trim().length === 0 ? { notBlank: true } : null;
 

@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, errorMessage } from '../core/api.service';
@@ -8,8 +8,8 @@ import { CategoryResponse, DocumentRequest, DocumentResponse, LabelResponse } fr
 import { LabelEditor } from '../core/label-editor';
 import { uploadError } from '../core/upload-validation';
 import { documentValidators, fieldError } from '../core/validation';
+import { summaryStatusText } from '../core/summary-status';
 
-// Handles both /documents/new (create) and /documents/:id (detail, edit, delete).
 @Component({
   selector: 'app-document-detail',
   imports: [ReactiveFormsModule, FormsModule, RouterLink, DatePipe, LabelEditor],
@@ -134,13 +134,50 @@ import { documentValidators, fieldError } from '../core/validation';
             </svg>
             {{ document()?.filename }}
           </p>
-          <p class="subtle">Text extraction (OCR) runs automatically after upload — coming in Sprint 4.</p>
+          <h3>AI-generated summary</h3>
+          <p class="subtle" aria-live="polite">{{ summaryStatusText(document()?.summaryStatus) }}</p>
+          @if (document()?.summary; as summary) {
+            <p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ summary }}</p>
+          }
+          @if (document()?.summaryErrorCode; as code) {
+            <p class="subtle">Reason: {{ code }}</p>
+          }
+          @if (summaryRefreshError()) { <p role="alert">{{ summaryRefreshError() }}</p> }
         </aside>
       }
     </div>
   `,
 })
-export class DocumentDetail implements OnInit {
+export class DocumentDetail implements OnInit, OnDestroy {
+  protected readonly summaryStatusText = summaryStatusText;
+  protected readonly summaryRefreshError = signal<string | null>(null);
+  private pollTimer?: ReturnType<typeof setTimeout>;
+  private destroyed = false;
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    clearTimeout(this.pollTimer);
+  }
+
+  private pollSummary(): void {
+    if (this.destroyed || this.id === null || this.document()?.summaryStatus !== 'PENDING') return;
+    clearTimeout(this.pollTimer);
+    this.pollTimer = setTimeout(() => {
+      this.api.getDocument(this.id!).subscribe({
+        next: doc => {
+          if (this.destroyed) return;
+          this.document.set(doc);
+          this.summaryRefreshError.set(null);
+          this.pollSummary();
+        },
+        error: (err: HttpErrorResponse) => {
+          if (this.destroyed) return;
+          this.summaryRefreshError.set(errorMessage(err));
+          if (err.status !== 404) this.pollSummary();
+        },
+      });
+    }, 3000);
+  }
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -172,12 +209,11 @@ export class DocumentDetail implements OnInit {
   protected addLabel(name: string): void {
     this.error.set(null);
     if (this.labels().some((n) => n.toLowerCase() === name.toLowerCase())) return;
-    // Unknown labels are created server-side automatically; verify name constraints client-side.
     const known = this.allLabels().find((l) => l.name.toLowerCase() === name.toLowerCase());
     if (known) {
       this.labels.update((current) => [...current, known.name]);
     } else {
-      this.api.createLabel(name).subscribe({
+      this.api.createLabel({ name, color: null }).subscribe({
         next: (label) => {
           this.allLabels.update((labels) => [...labels, label]);
           this.labels.update((current) => [...current, label.name]);
@@ -212,6 +248,7 @@ export class DocumentDetail implements OnInit {
       this.api.getDocument(this.id).subscribe({
         next: (doc) => {
           this.document.set(doc);
+          this.pollSummary();
           this.labels.set(doc.labels.map((l) => l.name));
           this.form.setValue({
             title: doc.title,

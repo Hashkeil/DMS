@@ -12,7 +12,6 @@ public class Label {
     @Column(nullable = false, unique = true)
     private String name;
 
-    // Hex color like "#4F46E5"; chosen from a palette when null.
     @Column(length = 7)
     private String color;
 

@@ -3,7 +3,6 @@ import { FormsModule } from '@angular/forms';
 import { LabelResponse } from './models';
 import { MAX_LENGTH } from './validation';
 
-// Chip-based tag editor: pick existing labels or type a new name (Enter to add).
 @Component({
   selector: 'app-label-editor',
   imports: [FormsModule],

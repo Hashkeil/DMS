@@ -46,7 +46,8 @@ class DocumentMapperTest {
         document.setLabels(List.of(label));
         assertEquals(new DocumentResponse(1L, "Invoice", "invoice.pdf", "Details",
                 created, updated, 2L, "Finance",
-                List.of(new at.fhtw.paperless.rest.dto.LabelResponse(7L, "urgent", "#B91C1C"))),
+                List.of(new at.fhtw.paperless.rest.dto.LabelResponse(7L, "urgent", "#B91C1C")),
+                null, "SKIPPED", null, null, null),
                 mapper.toResponse(document));
     }
 
@@ -55,5 +56,16 @@ class DocumentMapperTest {
         var response = mapper.toResponse(new Document());
         assertNull(response.categoryId());
         assertNull(response.categoryName());
+    }
+
+    @Test void includesGeneratedSummaryInResponse() {
+        var document = new Document();
+        document.setSummary("Kurzfassung");
+        document.setSummaryStatus("READY");
+        document.setSummaryModel("gemini-test");
+        var response = mapper.toResponse(document);
+        assertEquals("Kurzfassung", response.summary());
+        assertEquals("READY", response.summaryStatus());
+        assertEquals("gemini-test", response.summaryModel());
     }
 }

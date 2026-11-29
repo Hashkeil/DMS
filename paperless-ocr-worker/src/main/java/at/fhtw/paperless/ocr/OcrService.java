@@ -12,7 +12,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Fetches the PDF from RustFS, renders it with Ghostscript and runs Tesseract on it. */
 @Service
 public class OcrService {
     private final S3Client s3;
@@ -33,7 +32,6 @@ public class OcrService {
         Path tiff = Files.createTempFile("ocr-", ".tif");
         try {
             Files.write(pdf, s3.getObjectAsBytes(b -> b.bucket(bucket).key(storageKey)).asByteArray());
-            // Ghostscript: all pages into one multi-page TIFF; Tesseract: TIFF -> text on stdout.
             run("gs", "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=tiffgray", "-r300",
                     "-sOutputFile=" + tiff, pdf.toString());
             return run("tesseract", tiff.toString(), "stdout").trim();
@@ -44,9 +42,26 @@ public class OcrService {
     }
 
     private static String run(String... command) throws IOException, InterruptedException {
-        Process process = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start();
-        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        if (process.waitFor() != 0) throw new IOException(command[0] + " failed");
-        return output;
+        return run(java.time.Duration.ofSeconds(120), command);
+    }
+
+    static String run(java.time.Duration timeout, String... command) throws IOException, InterruptedException {
+        Path output = Files.createTempFile("ocr-output-", ".txt");
+        Process process = null;
+        try {
+            process = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .redirectOutput(output.toFile()).start();
+            if (!process.waitFor(timeout.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                throw new IOException(command[0] + " timed out");
+            }
+            if (process.exitValue() != 0) throw new IOException(command[0] + " failed");
+            return Files.readString(output, StandardCharsets.UTF_8);
+        } finally {
+            if (process != null && process.isAlive()) {
+                process.descendants().forEach(ProcessHandle::destroyForcibly);
+                process.destroyForcibly().waitFor();
+            }
+            Files.deleteIfExists(output);
+        }
     }
 }

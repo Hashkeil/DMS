@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** Full-text search over the OCR text stored in Elasticsearch. */
 @RestController
 @RequestMapping("/api/documents")
 public class SearchController {

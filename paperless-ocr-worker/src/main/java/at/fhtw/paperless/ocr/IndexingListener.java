@@ -12,11 +12,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 
-/** Indexing worker: stores the OCR text in Elasticsearch (index "documents", id = documentId). */
 @Component
 public class IndexingListener {
     private static final Logger log = LoggerFactory.getLogger(IndexingListener.class);
-    private final HttpClient http = HttpClient.newHttpClient();
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(5)).build();
     private final ObjectMapper json;
     private final String elasticUrl;
 
@@ -27,12 +26,29 @@ public class IndexingListener {
 
     @RabbitListener(queues = OcrJobListener.INDEX_QUEUE)
     public void receive(Message message) throws Exception {
-        var result = json.readValue(message.getBody(), OcrJobListener.OcrResult.class);
+        var tree = json.readTree(message.getBody());
+        if (tree.hasNonNull("errorCode")) return;
+        var result = new OcrJobListener.OcrResult(tree.path("documentId").asLong(), tree.path("content").asText(""));
+        if (result.documentId() <= 0) throw new IllegalArgumentException("Invalid document ID");
         var request = HttpRequest.newBuilder(URI.create(elasticUrl + "/documents/_doc/" + result.documentId()))
+                .timeout(java.time.Duration.ofSeconds(15))
                 .header("Content-Type", "application/json")
-                .PUT(HttpRequest.BodyPublishers.ofByteArray(message.getBody())).build();
-        var response = http.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() >= 300) throw new IllegalStateException("Elasticsearch error: " + response.body());
-        log.info("Indexed document: documentId={}", result.documentId());
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(result))).build();
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            try {
+                var response = http.send(request, HttpResponse.BodyHandlers.discarding());
+                int status = response.statusCode();
+                if (status >= 200 && status < 300) {
+                    log.info("Indexed document: documentId={}", result.documentId());
+                    return;
+                }
+                if ((status != 429 && status < 500) || attempt == 3) {
+                    throw new IllegalStateException("Elasticsearch status " + status);
+                }
+            } catch (java.io.IOException failure) {
+                if (attempt == 3) throw failure;
+            }
+            Thread.sleep(250L * attempt);
+        }
     }
 }

@@ -1,4 +1,3 @@
-// Browser convenience checks; the server also verifies the PDF signature.
 export function uploadError(file: { name: string; size: number } | null): string | null {
   if (!file) return 'Choose a PDF file.';
   if (!file.name.toLowerCase().endsWith('.pdf')) return 'Choose a PDF file.';

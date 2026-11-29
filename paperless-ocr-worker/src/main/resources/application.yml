@@ -7,11 +7,19 @@ spring:
     host: ${RABBITMQ_HOST:localhost}
     username: ${RABBITMQ_USER:paperless}
     password: ${RABBITMQ_PASSWORD:paperless}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
     listener:
       simple:
         acknowledge-mode: auto
         default-requeue-rejected: false
         prefetch: 1
+        retry:
+          enabled: true
+          max-retries: 2
+          initial-interval: 2s
 paperless:
   rustfs:
     url: ${RUSTFS_URL:http://localhost:9000}

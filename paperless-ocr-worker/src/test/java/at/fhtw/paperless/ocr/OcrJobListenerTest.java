@@ -15,10 +15,16 @@ class OcrJobListenerTest {
     Message message(String json) { return new Message(json.getBytes(), new MessageProperties()); }
     @Test void runsOcrAndForwardsTextToIndexQueue() throws Exception {
         when(ocr.extractText(any())).thenReturn("Hello World");
+        doAnswer(call -> {
+            var correlation = call.getArgument(3, org.springframework.amqp.rabbit.connection.CorrelationData.class);
+            correlation.getFuture().complete(new org.springframework.amqp.rabbit.connection.CorrelationData.Confirm(true, null));
+            return null;
+        }).when(rabbit).send(anyString(), anyString(), any(Message.class), any(org.springframework.amqp.rabbit.connection.CorrelationData.class));
         listener.receive(message("""
             {"documentId":1,"filename":"test.pdf","storageKey":"12345678-1234-1234-1234-123456789abc.pdf"}
             """));
-        verify(rabbit).send(eq(""), eq(OcrJobListener.INDEX_QUEUE), any(Message.class));
+        verify(rabbit).send(eq(at.fhtw.paperless.messaging.ProcessingTopology.OCR_COMPLETED), eq(""),
+                any(Message.class), any(org.springframework.amqp.rabbit.connection.CorrelationData.class));
     }
     @Test void rejectsMalformedJsonWithoutRequeue() {
         assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.receive(message("{")));

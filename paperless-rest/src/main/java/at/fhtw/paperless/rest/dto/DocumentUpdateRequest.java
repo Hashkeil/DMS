@@ -6,7 +6,6 @@ import jakarta.validation.constraints.Positive;
 
 import java.util.List;
 
-// labels == null keeps the document's existing tags; a given list replaces them.
 public record DocumentUpdateRequest(
         @NotBlank @Size(max = 255) String title,
         @NotBlank @Size(max = 255) String filename,

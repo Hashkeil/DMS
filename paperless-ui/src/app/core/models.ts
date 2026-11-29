@@ -1,7 +1,10 @@
-// Mirrors the DTOs of backend
-
 export interface LabelResponse {
   id: number;
+  name: string;
+  color: string | null;
+}
+
+export interface LabelRequest {
   name: string;
   color: string | null;
 }
@@ -16,6 +19,11 @@ export interface DocumentResponse {
   categoryId: number | null;
   categoryName: string | null;
   labels: LabelResponse[];
+  summary: string | null;
+  summaryStatus: 'PENDING' | 'READY' | 'FAILED' | 'SKIPPED' | null;
+  summaryGeneratedAt: string | null;
+  summaryModel: string | null;
+  summaryErrorCode: string | null;
 }
 
 export interface DocumentRequest {
@@ -28,6 +36,11 @@ export interface DocumentRequest {
 
 export interface CategoryResponse {
   id: number;
+  name: string;
+  description: string | null;
+}
+
+export interface CategoryRequest {
   name: string;
   description: string | null;
 }

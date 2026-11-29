@@ -2,6 +2,7 @@ package at.fhtw.paperless.rest.controller;
 
 import at.fhtw.paperless.rest.dto.LabelCreateRequest;
 import at.fhtw.paperless.rest.dto.LabelResponse;
+import at.fhtw.paperless.rest.dto.LabelUpdateRequest;
 import at.fhtw.paperless.rest.service.LabelService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -26,11 +27,15 @@ public class LabelController {
 
     @PostMapping
     public ResponseEntity<LabelResponse> create(@Valid @RequestBody LabelCreateRequest request) {
-        // Idempotent: re-creating an existing tag returns it instead of erroring.
         boolean existing = service.existsByName(request.name());
         LabelResponse response = service.create(request);
         return existing ? ResponseEntity.ok(response)
                 : ResponseEntity.created(URI.create("/api/labels/" + response.id())).body(response);
+    }
+
+    @PutMapping("/{id}")
+    public LabelResponse update(@PathVariable long id, @Valid @RequestBody LabelUpdateRequest request) {
+        return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")

@@ -1,9 +1,9 @@
 import { Component } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
   template: `
     <header class="topbar">
       <a routerLink="/" class="brand" aria-label="Paperless DMS home">
@@ -17,6 +17,18 @@ import { RouterLink, RouterOutlet } from '@angular/router';
         </span>
         <span class="brand-name">Paperless<span class="brand-accent">DMS</span></span>
       </a>
+      <nav class="nav" aria-label="Main">
+        <a
+          routerLink="/"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          class="nav-link"
+        >
+          Documents
+        </a>
+        <a routerLink="/categories" routerLinkActive="active" class="nav-link">Categories</a>
+        <a routerLink="/labels" routerLinkActive="active" class="nav-link">Labels</a>
+      </nav>
       <span class="tagline">Organise. Tag. Find.</span>
     </header>
     <main>

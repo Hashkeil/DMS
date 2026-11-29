@@ -29,10 +29,10 @@ import { DocumentResponse } from '../core/models';
         <span class="stat-value">{{ documents().length }}</span>
         <span class="stat-label">Documents</span>
       </div>
-      <div class="stat-card">
+      <a routerLink="/categories" class="stat-card stat-link" aria-label="Manage categories">
         <span class="stat-value">{{ categories().length }}</span>
         <span class="stat-label">Categories</span>
-      </div>
+      </a>
       <div class="stat-card">
         <span class="stat-value">{{ labels().length }}</span>
         <span class="stat-label">Labels</span>
@@ -79,7 +79,7 @@ import { DocumentResponse } from '../core/models';
         }
       </div>
     } @else {
-      <div class="card table-card">
+      <div class="card table-card table-docs">
         <table>
           <thead>
             <tr>
@@ -88,6 +88,7 @@ import { DocumentResponse } from '../core/models';
               <th>Labels</th>
               <th>Category</th>
               <th>Updated</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -122,6 +123,17 @@ import { DocumentResponse } from '../core/models';
                   }
                 </td>
                 <td class="meta">{{ doc.updatedAt | date: 'MMM d, HH:mm' }}</td>
+                <td class="row-actions">
+                  <a [routerLink]="['/documents', doc.id]" class="button secondary small">Edit</a>
+                  <button
+                    type="button"
+                    class="button danger-outline small"
+                    (click)="remove(doc)"
+                    [disabled]="deleting() === doc.id"
+                  >
+                    Delete
+                  </button>
+                </td>
               </tr>
             }
           </tbody>
@@ -137,6 +149,7 @@ export class Dashboard implements OnInit {
   protected readonly categories = signal<{ name: string }[]>([]);
   protected readonly labels = signal<{ name: string }[]>([]);
   protected readonly loading = signal(true);
+  protected readonly deleting = signal<number | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly query = signal('');
 
@@ -150,7 +163,6 @@ export class Dashboard implements OnInit {
         doc.categoryName?.toLowerCase().includes(term) ||
         doc.labels.some((l) => l.name.toLowerCase().includes(term)),
     );
-    // Add documents whose OCR text matched in Elasticsearch.
     return [...local, ...this.textHits().filter((hit) => !local.some((doc) => doc.id === hit.id))];
   });
 
@@ -160,6 +172,25 @@ export class Dashboard implements OnInit {
     this.query.set(value);
     if (!value.trim()) return this.textHits.set([]);
     this.api.searchDocuments(value.trim()).subscribe((hits) => this.textHits.set(hits));
+  }
+
+  protected remove(doc: DocumentResponse): void {
+    if (!confirm(`Delete document "${doc.title}"?`)) {
+      return;
+    }
+    this.deleting.set(doc.id);
+    this.error.set(null);
+    this.api.deleteDocument(doc.id).subscribe({
+      next: () => {
+        this.documents.update((list) => list.filter((item) => item.id !== doc.id));
+        this.textHits.update((list) => list.filter((item) => item.id !== doc.id));
+        this.deleting.set(null);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.error.set(errorMessage(err));
+        this.deleting.set(null);
+      },
+    });
   }
 
   ngOnInit(): void {

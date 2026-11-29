@@ -16,8 +16,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.UUID;
 
-/** Stores PDFs in RustFS (S3-compatible). */
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "paperless.storage.provider", havingValue = "rustfs", matchIfMissing = true)
 public class RustFsDocumentStorage implements DocumentStorage {
     private static final long MAX_BYTES = 10 * 1024 * 1024;
     private final S3Client s3;
@@ -44,7 +44,11 @@ public class RustFsDocumentStorage implements DocumentStorage {
                 throw new InvalidDocumentException("File must contain a PDF header");
             }
             try { s3.headBucket(b -> b.bucket(bucket)); }
-            catch (NoSuchBucketException missing) { s3.createBucket(b -> b.bucket(bucket)); }
+            catch (software.amazon.awssdk.services.s3.model.S3Exception missing) {
+                if (missing.statusCode() != 404) throw missing;
+                try { s3.createBucket(b -> b.bucket(bucket)); }
+                catch (software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException ignored) { }
+            }
             s3.putObject(b -> b.bucket(bucket).key(key).contentType("application/pdf"),
                     RequestBody.fromInputStream(input, file.getSize()));
             return key;

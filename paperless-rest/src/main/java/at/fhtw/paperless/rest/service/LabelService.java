@@ -2,6 +2,7 @@ package at.fhtw.paperless.rest.service;
 
 import at.fhtw.paperless.rest.dto.LabelCreateRequest;
 import at.fhtw.paperless.rest.dto.LabelResponse;
+import at.fhtw.paperless.rest.dto.LabelUpdateRequest;
 import at.fhtw.paperless.rest.entity.Document;
 import at.fhtw.paperless.rest.entity.Label;
 import at.fhtw.paperless.rest.exception.LabelNotFoundException;
@@ -20,13 +21,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-// Tagging (Document <-- m:n --> Label): labels are auto-created on first use,
-// so tagging a document never fails because a tag is "missing" yet.
 @Service
 @Validated
 @Transactional(readOnly = true)
 public class LabelService {
-    // Palette assigned deterministically per label name so tags look consistent.
     private static final String[] PALETTE = {
             "#4F46E5", "#0F766E", "#B45309", "#BE185D", "#7C3AED",
             "#15803D", "#B91C1C", "#0369A1", "#A16207", "#0E7490"
@@ -65,14 +63,24 @@ public class LabelService {
     }
 
     @Transactional
+    public LabelResponse update(long id, @NotNull @Valid LabelUpdateRequest request) {
+        Label label = labels.findById(id).orElseThrow(() -> new LabelNotFoundException(id));
+        label.setName(request.name().trim());
+        if (request.color() != null) {
+            label.setColor(request.color());
+        } else if (label.getColor() == null) {
+            label.setColor(colorFor(label.getName()));
+        }
+        return mapper.toResponse(labels.saveAndFlush(label));
+    }
+
+    @Transactional
     public void delete(long id) {
         Label label = labels.findById(id).orElseThrow(() -> new LabelNotFoundException(id));
-        // ManyToMany join rows are owned by Document; clear references first.
         documents.deleteLabelReference(id);
         labels.delete(label);
     }
 
-    // Resolves tag names to managed Label entities, creating missing ones.
     @Transactional
     public List<Label> resolve(List<String> tagNames) {
         if (tagNames == null) {
