@@ -12,6 +12,11 @@ public record DocumentResponse(
         LocalDateTime updatedAt,
         Long categoryId,
         String categoryName,
-        List<LabelResponse> labels
+        List<LabelResponse> labels,
+        String summary,
+        String summaryStatus,
+        java.time.Instant summaryGeneratedAt,
+        String summaryModel,
+        String summaryErrorCode
 ) {
 }

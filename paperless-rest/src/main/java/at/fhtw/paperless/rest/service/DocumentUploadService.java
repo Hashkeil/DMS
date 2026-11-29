@@ -61,6 +61,7 @@ public class DocumentUploadService {
             document.setDescription(request.description());
             document.setCategory(category);
             document.setStorageKey(key);
+            document.setSummaryStatus("PENDING");
             document.setLabels(labelService.resolve(request.labels()));
             document = documents.saveAndFlush(document);
             publisher.publish(new DocumentUploadedEvent(document.getId(), document.getFilename(), key));

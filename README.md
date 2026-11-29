@@ -69,13 +69,14 @@ Build and Test and CodeQL run on pull requests targeting `master` and pushes to 
 
 ## PDF upload and queues
 
-The stack now includes RabbitMQ and a separate empty OCR worker. Upload a PDF from the document creation form or POST multipart data to `/api/documents/upload` with `file`, `title`, optional `description` and `categoryId`. Existing JSON metadata CRUD remains supported; it does not enqueue OCR work.
+Upload a PDF from the document creation form or POST multipart data to `/api/documents/upload` with `file`, `title`, optional `description` and `categoryId`. Existing JSON metadata CRUD remains supported; it does not enqueue OCR or summary work.
 
-PDFs (maximum 10 MiB) are stored in the `uploads` Docker volume. PostgreSQL stores metadata and the generated storage key. RabbitMQ receives a persistent JSON event; the worker logs the document ID and filename. Actual OCR is deferred to Sprint 4.
+PDFs (maximum 10 MiB) are stored in RustFS. PostgreSQL stores metadata and the storage key. Ghostscript and Tesseract extract text. A RabbitMQ fanout exchange sends the OCR result to independent indexing and GenAI queues. The GenAI worker calls Gemini; the REST service consumes its result and saves the summary in PostgreSQL. Document details show the summary/status and refresh while processing is pending.
 
-`docker compose build` builds and tests both Java modules and the frontend. Start with `docker compose up -d`, open http://localhost/, and inspect `docker compose logs -f paperless-ocr-worker`. The management UI is at http://localhost:15672 (local defaults: paperless / paperless). Override `RABBITMQ_USER` and `RABBITMQ_PASSWORD` as needed; existing broker volumes retain their initialized users.
+`docker compose build` builds and tests the Java services and the frontend. Start with `docker compose up -d`, open http://localhost/ (also port 8080), and inspect `docker compose logs -f paperless-ocr-worker paperless-genai-worker paperless-rest`. The management UI is at http://localhost:15672 (local defaults: paperless / paperless). Override `RABBITMQ_USER` and `RABBITMQ_PASSWORD` as needed; existing broker volumes retain their initialized users.
 
-Run Java tests with JDK 25: `mvn clean test`. Run frontend tests: `npm --prefix paperless-ui test`; build: `npm --prefix paperless-ui run build`. Frontend tests currently cover the pure upload-validation helper, not full browser interactions.
+## Gemini summaries
 
-For Java development outside Docker, start `docker compose up -d postgres rabbitmq`; the Java process uses ports 5432 and 5672 on localhost. The Angular proxy currently targets the Docker nginx entry point; change its target to localhost:8081 only when running Java directly.
+Copy `.env.example` to `.env`, set your own `GEMINI_API_KEY` and an available `GEMINI_MODEL`, then rebuild/start Compose. Without a key the stack starts, but summary jobs explicitly fail with `MISSING_API_KEY`. 
+
 

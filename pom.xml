@@ -16,10 +16,26 @@
     <name>Paperless Document Management System</name>
     <description>SWEN3 semester project</description>
     <modules>
+        <module>paperless-messaging</module>
         <module>paperless-rest</module>
         <module>paperless-ocr-worker</module>
+        <module>paperless-genai-worker</module>
     </modules>
     <properties>
         <java.version>25</java.version>
     </properties>
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <configuration>
+                        <!-- Java 25: attach Mockito explicitly instead of runtime self-attachment. -->
+                        <argLine>-javaagent:"${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar"</argLine>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
 </project>

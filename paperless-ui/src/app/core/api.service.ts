@@ -2,10 +2,12 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  CategoryRequest,
   CategoryResponse,
   DocumentRequest,
   DocumentResponse,
   ErrorResponse,
+  LabelRequest,
   LabelResponse,
 } from './models';
 
@@ -55,16 +57,35 @@ export class ApiService {
     return this.http.get<CategoryResponse[]>(CATEGORIES);
   }
 
+  createCategory(request: CategoryRequest): Observable<CategoryResponse> {
+    return this.http.post<CategoryResponse>(CATEGORIES, request);
+  }
+
+  updateCategory(id: number, request: CategoryRequest): Observable<CategoryResponse> {
+    return this.http.put<CategoryResponse>(`${CATEGORIES}/${id}`, request);
+  }
+
+  deleteCategory(id: number): Observable<void> {
+    return this.http.delete<void>(`${CATEGORIES}/${id}`);
+  }
+
   getLabels(): Observable<LabelResponse[]> {
     return this.http.get<LabelResponse[]>(LABELS);
   }
 
-  createLabel(name: string): Observable<LabelResponse> {
-    return this.http.post<LabelResponse>(LABELS, { name });
+  createLabel(request: LabelRequest): Observable<LabelResponse> {
+    return this.http.post<LabelResponse>(LABELS, request);
+  }
+
+  updateLabel(id: number, request: LabelRequest): Observable<LabelResponse> {
+    return this.http.put<LabelResponse>(`${LABELS}/${id}`, request);
+  }
+
+  deleteLabel(id: number): Observable<void> {
+    return this.http.delete<void>(`${LABELS}/${id}`);
   }
 }
 
-// Error handling - translates error to readable message
 export function errorMessage(error: HttpErrorResponse): string {
   const body = error.error as Partial<ErrorResponse> | null;
   if (body?.message) {

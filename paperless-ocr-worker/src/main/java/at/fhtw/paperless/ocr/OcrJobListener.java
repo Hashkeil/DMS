@@ -9,6 +9,7 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.ObjectMapper;
+import at.fhtw.paperless.messaging.*;
 
 @Configuration
 public class  OcrJobListener {
@@ -16,15 +17,14 @@ public class  OcrJobListener {
     private static final Logger log = LoggerFactory.getLogger(OcrJobListener.class);
     private final ObjectMapper json;
     private final OcrService ocr;
-    private final RabbitTemplate rabbit;
+    private final ConfirmedPublisher publisher;
 
     public OcrJobListener(ObjectMapper json, OcrService ocr, RabbitTemplate rabbit) {
         this.json = json;
         this.ocr = ocr;
-        this.rabbit = rabbit;
+        this.publisher = new ConfirmedPublisher(rabbit, json);
     }
 
-    // Both applications declare the same durable topology, so either can start first.
     @Bean
     Queue ocrQueue() {
         return QueueBuilder.durable("paperless.ocr")
@@ -32,27 +32,35 @@ public class  OcrJobListener {
     }
     @Bean
     Queue failedQueue() { return QueueBuilder.durable("paperless.ocr.failed").build(); }
-    @Bean
-    Queue indexQueue() { return QueueBuilder.durable(INDEX_QUEUE).build(); }
 
     @RabbitListener(queues = "paperless.ocr")
     public void receive(Message message) {
+        OcrJob event;
         try {
-            var event = json.readValue(message.getBody(), OcrJob.class);
+            event = json.readValue(message.getBody(), OcrJob.class);
             if (event.documentId() == null || event.documentId() <= 0
                     || event.filename() == null || event.filename().isBlank() || event.filename().length() > 255
                     || event.storageKey() == null || !event.storageKey().matches("[0-9a-f-]{36}\\.pdf")) {
                 throw new IllegalArgumentException("Invalid OCR job fields");
             }
-            String text = ocr.extractText(event.storageKey());
-            log.info("OCR done: documentId={}, characters={}", event.documentId(), text.length());
-            // Hand the OCR result to the indexing worker.
-            rabbit.send("", INDEX_QUEUE, new Message(json.writeValueAsBytes(new OcrResult(event.documentId(), text))));
-        } catch (Exception failure) {
-            log.warn("OCR job failed; forwarding to failed queue: messageId={}",
-                    message.getMessageProperties().getMessageId(), failure);
-            throw new AmqpRejectAndDontRequeueException("OCR job failed", failure);
+        } catch (RuntimeException failure) {
+            throw new AmqpRejectAndDontRequeueException("Invalid OCR job");
         }
+        String text;
+        try {
+            text = ocr.extractText(event.storageKey());
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("OCR interrupted", interrupted);
+        } catch (Exception failure) {
+            log.warn("OCR failed: documentId={}, failureType={}", event.documentId(), failure.getClass().getSimpleName());
+            publisher.send(ProcessingTopology.OCR_COMPLETED, "",
+                    new OcrCompletedEvent(event.documentId(), event.storageKey(), "", "OCR_FAILED"));
+            throw new AmqpRejectAndDontRequeueException("OCR failed; result published");
+        }
+        log.info("OCR done: documentId={}, characters={}", event.documentId(), text.length());
+        publisher.send(ProcessingTopology.OCR_COMPLETED, "",
+                new OcrCompletedEvent(event.documentId(), event.storageKey(), text, null));
     }
 
     public record OcrJob(Long documentId, String filename, String storageKey) {}

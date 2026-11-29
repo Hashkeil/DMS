@@ -3,6 +3,9 @@ WORKDIR /build
 COPY pom.xml .
 COPY paperless-rest/pom.xml paperless-rest/pom.xml
 COPY paperless-ocr-worker/pom.xml paperless-ocr-worker/pom.xml
+COPY paperless-messaging/pom.xml paperless-messaging/pom.xml
+COPY paperless-genai-worker/pom.xml paperless-genai-worker/pom.xml
+COPY paperless-messaging/src paperless-messaging/src
 COPY paperless-ocr-worker/src paperless-ocr-worker/src
 RUN mvn --batch-mode --no-transfer-progress -pl paperless-ocr-worker -am clean verify
 

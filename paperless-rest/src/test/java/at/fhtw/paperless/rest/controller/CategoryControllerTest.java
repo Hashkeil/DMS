@@ -32,7 +32,7 @@ class CategoryControllerTest {
         mvc.perform(delete("/api/categories/1")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value(
-                        "Operation conflicts with existing data. A category in use cannot be deleted."));
+                        "Operation conflicts with existing data. Check for duplicate names or categories that are still in use."));
     }
     @BeforeEach
     void setUp() {

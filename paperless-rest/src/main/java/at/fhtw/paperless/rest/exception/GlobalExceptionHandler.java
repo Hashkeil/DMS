@@ -68,7 +68,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({DataIntegrityViolationException.class, CategoryInUseException.class})
     public ResponseEntity<ErrorResponse> handleConflict(HttpServletRequest request) {
-        return error(HttpStatus.CONFLICT, "Operation conflicts with existing data. A category in use cannot be deleted.", request);
+        return error(HttpStatus.CONFLICT,
+                "Operation conflicts with existing data. Check for duplicate names or categories that are still in use.",
+                request);
     }
 
     private ResponseEntity<ErrorResponse> error(HttpStatus status, String message, HttpServletRequest request) {
@@ -78,7 +80,6 @@ public class GlobalExceptionHandler {
                 LocalDateTime.now(), status.value(), status.getReasonPhrase(), message, requestUri));
     }
 
-    // Log injection safety: URIs may contain user-supplied path segments.
     private String sanitizeForLog(String value) {
         if (value == null) {
             return null;

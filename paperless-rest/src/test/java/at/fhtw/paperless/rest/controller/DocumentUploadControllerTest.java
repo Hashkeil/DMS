@@ -21,7 +21,7 @@ class DocumentUploadControllerTest {
             .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
     @Test void createsDocumentFromMultipartUpload() throws Exception {
-        when(service.upload(any(), any())).thenReturn(new DocumentResponse(5L, "Demo", "demo.pdf", null, null, null, null, null, java.util.List.of()));
+        when(service.upload(any(), any())).thenReturn(new DocumentResponse(5L, "Demo", "demo.pdf", null, null, null, null, null, java.util.List.of(), null, "SKIPPED", null, null, null));
         mvc.perform(multipart("/api/documents/upload").file(pdf).param("title", "Demo"))
             .andExpect(status().isCreated()).andExpect(header().string("Location", "/api/documents/5"));
     }

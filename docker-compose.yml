@@ -4,6 +4,7 @@ services:
       context: paperless-ui
     ports:
       - "80:80"
+      - "8080:80"
     depends_on:
       - paperless-rest
 
@@ -11,7 +12,6 @@ services:
     build:
       context: .
       dockerfile: paperless-rest/Dockerfile
-    # Internal only: reachable from the UI container via nginx (/api), not from the host.
     expose:
       - "8081"
     environment:
@@ -61,6 +61,21 @@ services:
       rabbitmq:
         condition: service_healthy
       elasticsearch:
+        condition: service_healthy
+
+  paperless-genai-worker:
+    build:
+      context: .
+      dockerfile: paperless-genai-worker/Dockerfile
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-paperless}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-paperless}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
+      GEMINI_TIMEOUT_SECONDS: ${GEMINI_TIMEOUT_SECONDS:-120}
+    depends_on:
+      rabbitmq:
         condition: service_healthy
 
   rustfs:
