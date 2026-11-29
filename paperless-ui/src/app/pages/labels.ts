@@ -64,7 +64,7 @@ const DEFAULT_COLOR = '#4F46E5';
         </form>
       </section>
 
-      <section class="card table-card">
+      <section class="card table-card" aria-label="Labels table" tabindex="0">
         @if (loading()) {
           <div class="empty-state">
             <div class="spinner" aria-hidden="true"></div>

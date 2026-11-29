@@ -58,7 +58,7 @@ import { MAX_LENGTH, fieldError, notBlank } from '../core/validation';
         </form>
       </section>
 
-      <section class="card table-card">
+      <section class="card table-card" aria-label="Categories table" tabindex="0">
         @if (loading()) {
           <div class="empty-state">
             <div class="spinner" aria-hidden="true"></div>

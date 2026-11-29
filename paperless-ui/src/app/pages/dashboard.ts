@@ -49,6 +49,7 @@ import { DocumentResponse } from '../core/models';
       </span>
       <input
         type="search"
+        aria-label="Search documents"
         placeholder="Search title, filename, category or label…"
         [ngModel]="query()"
         (ngModelChange)="search($event)"
@@ -79,7 +80,7 @@ import { DocumentResponse } from '../core/models';
         }
       </div>
     } @else {
-      <div class="card table-card table-docs">
+      <div class="card table-card table-docs" role="region" aria-label="Documents table" tabindex="0">
         <table>
           <thead>
             <tr>
