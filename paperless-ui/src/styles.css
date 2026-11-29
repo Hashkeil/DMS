@@ -21,6 +21,14 @@
 
 * { box-sizing: border-box; }
 
+app-root {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
 body {
   margin: 0;
   font-family: var(--font);
@@ -109,7 +117,8 @@ main {
   padding: 30px 24px 48px;
 }
 
-main > * { min-width: 0; }
+/* Routed Angular hosts must constrain their content to the page width. */
+main > :not(router-outlet) { display: block; min-width: 0; max-width: 100%; }
 
 .footer {
   text-align: center;
@@ -140,7 +149,7 @@ a { color: var(--accent); }
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 18px;
 }
@@ -206,37 +215,47 @@ a { color: var(--accent); }
 }
 
 .toolbar {
-  position: relative;
-  margin-bottom: 18px;
-}
-
-.toolbar input[type='search'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   max-width: 560px;
-  padding: 11px 14px 11px 40px;
+  margin-bottom: 18px;
+  padding: 0 14px;
   border: 1px solid var(--ink-100);
   border-radius: var(--radius-md);
   background: var(--surface);
-  font: inherit;
   box-shadow: var(--shadow-sm);
 }
 
-.toolbar input[type='search']:focus {
+.toolbar input[type='search'] {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 11px 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  box-shadow: none;
+}
+
+.toolbar:focus-within {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
   border-color: transparent;
 }
 
+.toolbar input[type='search']:focus { outline: none; }
+
 .search-ico {
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
+  display: flex;
+  flex: 0 0 16px;
+  align-items: center;
   color: var(--ink-500);
   pointer-events: none;
 }
 
-.table-card { padding: 6px 0 2px; overflow-x: auto; max-width: 100%; }
+.table-card { padding: 6px 0 2px; overflow-x: auto; width: 100%; min-width: 0; max-width: 100%; }
 
 .table-docs table { min-width: 720px; }
 
@@ -285,6 +304,9 @@ tbody tr.row-editing td { background: var(--accent-soft); }
   font-size: 0.82rem;
   font-weight: 500;
   line-height: 1.5;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   cursor: default;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
@@ -355,6 +377,8 @@ button.chip:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); b
 
 form { display: flex; flex-direction: column; gap: 14px; }
 
+form, label, app-label-editor { min-width: 0; }
+
 label {
   display: flex;
   flex-direction: column;
@@ -365,6 +389,8 @@ label {
 }
 
 input:not(.chip-input), textarea, select {
+  min-width: 0;
+  max-width: 100%;
   font: inherit;
   font-weight: 400;
   color: var(--ink-900);
@@ -402,7 +428,11 @@ input[readonly] { color: var(--ink-500); background: var(--bg); }
   letter-spacing: 0.04em;
 }
 
-.actions { display: flex; gap: 10px; margin-top: 6px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+
+.page-head, .alert, .empty-state, .dropzone-btn, .doc-link, .doc-desc, .cell-muted {
+  overflow-wrap: anywhere;
+}
 
 .button {
   font: inherit;
@@ -541,6 +571,8 @@ input[readonly] { color: var(--ink-500); background: var(--bg); }
 }
 
 @media (max-width: 640px) {
+  main { padding: 24px 16px 36px; }
+  .card:not(.table-card) { padding: 16px; }
   .topbar { flex-wrap: wrap; row-gap: 8px; }
   .nav { order: 3; width: 100%; overflow-x: auto; }
   .nav-link { white-space: nowrap; }
