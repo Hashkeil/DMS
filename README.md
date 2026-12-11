@@ -1,82 +1,105 @@
-# DMS
-Document Management System for archiving, OCR processing, full-text search, and automatic document summarization.
+# Paperless Document Management System
 
-GitHub repository: [Hashkeil/DMS](https://github.com/Hashkeil/DMS)
+A document management application for uploading PDFs, extracting text with OCR, searching document contents and generating AI summaries. A scheduled worker also imports external document-access logs from XML into PostgreSQL.
+
+Repository: [Hashkeil/DMS](https://github.com/Hashkeil/DMS)
 
 ## Architecture
 
-```
-Browser --> paperless-ui (nginx, port 80) --/api/--> paperless-rest --> postgres
-                                                      |        --> PDF volume
-                                                      +--> RabbitMQ --> empty OCR worker
-```
+Java 25 · Spring Boot · Maven · Angular · Docker Compose
 
-| Service          | Description                                                               | Host port |
-|------------------|---------------------------------------------------------------------------|-----------|
-| `paperless-ui`   | Angular frontend served by nginx; reverse-proxies `/api/` to the backend  | 80        |
-| `paperless-rest` | REST API (Spring Boot) for documents and categories                       | internal  |
-| `postgres`       | PostgreSQL database                                                       | 5432      |
-| `rabbitmq` | Durable OCR queue and management UI | 5672 / 15672 (localhost only) |
-| `paperless-ocr-worker` | Validates and logs uploaded-document messages | internal |
-
-The REST service is only reachable through nginx, so the browser talks to a single origin and no CORS config is needed.
-
-## Run with Docker
-
-```sh
-docker compose up --build
+```text
+Web UI → REST API → PostgreSQL (metadata and summaries)
+                 → RustFS (PDF storage)
+                 → RabbitMQ → OCR worker → Elasticsearch
+                                         → GenAI worker → Gemini
+External XML files → Batch worker → PostgreSQL
 ```
 
-- UI (dashboard): http://localhost/
-- REST API through nginx: http://localhost/api/documents, http://localhost/api/categories
+The OCR worker uses Ghostscript and Tesseract. Summary results return through RabbitMQ and are saved by the REST service. The UI displays processing status and saved summaries.
 
-## UI
+## Run locally
 
-- `/` – dashboard listing all documents
-- `/documents/new` – create a document
-- `/documents/{id}` – detail page to view, edit, and delete a document
+Start Docker Desktop with Linux containers. Run these commands from the repository root:
 
-Input is validated in the browser with Angular Reactive Forms (title and filename required, not blank, max. 255 characters),
-mirroring the Bean Validation rules of the backend. The backend stays authoritative; its error messages are shown in the UI.
-
-### Local frontend development
-
-Start the Docker stack (API available through nginx on port 80), then:
-
-```sh
-cd paperless-ui
-npm install
-npm start
+```powershell
+# First setup only; preserve an existing .env.
+Copy-Item .env.example .env
+# Set GEMINI_API_KEY and GEMINI_MODEL in .env for live summaries.
+docker compose build
+docker compose up -d --wait --wait-timeout 240
+docker compose ps
 ```
 
-Open http://localhost:4200/. `proxy.conf.json` forwards `/api` to `http://localhost:80`.
+Open [http://localhost/](http://localhost/). The API is available at `/api` through the same address. Upload a PDF, wait for processing, search its contents and open its summary.
+
+Startup does not require a Gemini key; live summaries do. Keep `.env` and API keys out of version control. If port 8080 is occupied, set `UI_ALT_PORT=8082` in `.env` and run Compose again. Port 80 remains available.
+
+```powershell
+docker compose logs --tail=100 paperless-rest paperless-ocr-worker paperless-genai-worker
+docker compose down
+```
 
 ## Tests
 
-Run all backend tests:
+Java tests require JDK 25 and Maven 3.9+. Frontend development requires Node.js and npm.
 
-```sh
+```powershell
 mvn clean test
+cd paperless-ui
+npm ci
+npm test
+npm run build
+cd ..
 ```
 
-## CI and Security Checks
+Run the full integration suite with Docker running:
 
-- **Build and Test** runs `mvn clean test` with Temurin Java 25 to check the Maven build and all tests.
-- **CodeQL Security Scan** builds with `mvn clean package -DskipTests`, then scans Java/Kotlin code for security/CWE-style weaknesses using `security-extended` and `security-and-quality` queries.
-- **Dependency Review** checks dependency changes in pull requests and fails for newly introduced vulnerabilities rated moderate or higher.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-integration.ps1
+```
 
-Build and Test and CodeQL run on pull requests targeting `master` and pushes to `master`. CodeQL also runs every Monday at 06:23 UTC. Dependency Review runs only on pull requests targeting `master`.
+Linux/macOS: `bash scripts/test-integration.sh`.
 
-## PDF upload and queues
+The suite verifies PDF upload, real OCR, search, summary persistence and XML imports, including duplicates and invalid input. Only Google's API is replaced by a test server; no real API key is needed. Browser clicks are not automated. Success prints `OK`; failures return a nonzero exit code.
 
-Upload a PDF from the document creation form or POST multipart data to `/api/documents/upload` with `file`, `title`, optional `description` and `categoryId`. Existing JSON metadata CRUD remains supported; it does not enqueue OCR or summary work.
+Tests use an isolated Compose project and remove its containers and volumes afterwards. Normal application data is preserved. Logs are saved to `artifacts/integration.log`. Run only one integration suite at a time.
 
-PDFs (maximum 10 MiB) are stored in RustFS. PostgreSQL stores metadata and the storage key. Ghostscript and Tesseract extract text. A RabbitMQ fanout exchange sends the OCR result to independent indexing and GenAI queues. The GenAI worker calls Gemini; the REST service consumes its result and saves the summary in PostgreSQL. Document details show the summary/status and refresh while processing is pending.
+## Scheduled XML import
 
-`docker compose build` builds and tests the Java services and the frontend. Start with `docker compose up -d`, open http://localhost/ (also port 8080), and inspect `docker compose logs -f paperless-ocr-worker paperless-genai-worker paperless-rest`. The management UI is at http://localhost:15672 (local defaults: paperless / paperless). Override `RABBITMQ_USER` and `RABBITMQ_PASSWORD` as needed; existing broker volumes retain their initialized users.
+The batch worker reads `access-*.xml` from `batch-data/input` daily at **01:00 Europe/Vienna**. Configure schedule, folders, pattern and size limit through the `BATCH_*` settings in `.env.example`. The XML schema is in `paperless-batch-worker/src/main/resources/access-logs.xsd`; examples are in `samples/access-logs/`.
 
-## Gemini summaries
+With the application running, import a sample immediately:
 
-Copy `.env.example` to `.env`, set your own `GEMINI_API_KEY` and an available `GEMINI_MODEL`, then rebuild/start Compose. Without a key the stack starts, but summary jobs explicitly fail with `MISSING_API_KEY`. 
+```powershell
+New-Item -ItemType Directory -Force batch-data/input | Out-Null
+Copy-Item samples/access-logs/access-demo.xml batch-data/input/access-demo.part
+Move-Item batch-data/input/access-demo.part batch-data/input/access-demo.xml
+docker compose run --rm --no-deps -e BATCH_RUN_ONCE=true paperless-batch-worker
+```
 
+Publish completed files by renaming `.part` to `.xml`. Each file is saved in one transaction, then archived in `batch-data/archive`. Identical imports do not create duplicate events. Invalid files go to `batch-data/failed`; database failures leave input files available for retry.
 
+Verify the results (default database/user):
+
+```powershell
+docker compose exec postgres psql -U paperless -d paperless -c "SELECT source, batch_id, event_count, inserted_count FROM batch.access_log_imports;"
+docker compose exec postgres psql -U paperless -d paperless -c "SELECT event_id, document_reference, action, outcome FROM batch.document_access_logs ORDER BY event_id;"
+```
+
+The first sample creates three access events and one import record. Repeating it leaves the counts unchanged.
+
+## Build certificates
+
+If HTTPS inspection causes `PKIX` errors during Docker builds, supply your trusted public CA certificate as a PEM file:
+
+```powershell
+$env:BUILD_CA_FILE = (Resolve-Path artifacts/build-ca.pem).Path
+docker compose -f docker-compose.yml -f compose.build-ca.yml build
+```
+
+The integration scripts also recognize `BUILD_CA_FILE`. This optional configuration keeps TLS verification enabled; it is unnecessary on networks without HTTPS inspection.
+
+## Continuous integration
+
+GitHub Actions runs Java tests, frontend checks and integration tests. Separate CodeQL and Dependency Review workflows provide security checks. Branch protection should require passing checks before merging.

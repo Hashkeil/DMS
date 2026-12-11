@@ -1,0 +1,7 @@
+services:
+  gemini-stub:
+    build:
+      secrets: [build_ca]
+  tests:
+    build:
+      secrets: [build_ca]

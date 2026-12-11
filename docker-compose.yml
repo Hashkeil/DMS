@@ -1,10 +1,31 @@
 services:
+  paperless-batch-worker:
+    build:
+      context: .
+      dockerfile: paperless-batch-worker/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-paperless}
+      DB_USERNAME: ${POSTGRES_USER:-paperless}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-paperless}
+      BATCH_CRON: ${BATCH_CRON:-0 0 1 * * *}
+      BATCH_ZONE: ${BATCH_ZONE:-Europe/Vienna}
+      BATCH_INPUT: ${BATCH_INPUT:-/data/input}
+      BATCH_ARCHIVE: ${BATCH_ARCHIVE:-/data/archive}
+      BATCH_FAILED: ${BATCH_FAILED:-/data/failed}
+      BATCH_PATTERN: ${BATCH_PATTERN:-access-*.xml}
+      BATCH_MAX_BYTES: ${BATCH_MAX_BYTES:-1048576}
+    volumes:
+      - ./batch-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   paperless-ui:
     build:
       context: paperless-ui
     ports:
       - "80:80"
-      - "8080:80"
+      - "${UI_ALT_PORT:-8080}:80"
     depends_on:
       - paperless-rest
 
@@ -42,7 +63,8 @@ services:
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: ["CMD", "gosu", "rabbitmq", "rabbitmq-diagnostics", "-q", "ping"]
+      start_period: 20s
       interval: 5s
       timeout: 5s
       retries: 20
@@ -73,7 +95,7 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-paperless}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
-      GEMINI_TIMEOUT_SECONDS: ${GEMINI_TIMEOUT_SECONDS:-120}
+      GEMINI_TIMEOUT_SECONDS: ${GEMINI_TIMEOUT_SECONDS:-240}
     depends_on:
       rabbitmq:
         condition: service_healthy

@@ -1,0 +1,19 @@
+services:
+  paperless-rest:
+    build:
+      secrets: [build_ca]
+  paperless-ocr-worker:
+    build:
+      secrets: [build_ca]
+  paperless-genai-worker:
+    build:
+      secrets: [build_ca]
+  paperless-batch-worker:
+    build:
+      secrets: [build_ca]
+  paperless-ui:
+    build:
+      secrets: [build_ca]
+secrets:
+  build_ca:
+    file: ${BUILD_CA_FILE:?Set BUILD_CA_FILE to your trusted PEM certificate}
