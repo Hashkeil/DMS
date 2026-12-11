@@ -37,7 +37,7 @@ public class GeminiDocumentSummarizer implements DocumentSummarizer {
             @Value("${paperless.gemini.api-key:}") String apiKey,
             @Value("${paperless.gemini.model:gemini-3.5-flash}") String model,
             @Value("${paperless.gemini.base-url:https://generativelanguage.googleapis.com}") String baseUrl,
-            @Value("${paperless.gemini.timeout-seconds:120}") int timeoutSeconds,
+            @Value("${paperless.gemini.timeout-seconds:240}") int timeoutSeconds,
             @Value("${paperless.gemini.backoff-ms:1000}") long backoffMs,
             @Value("${paperless.gemini.max-input-characters:60000}") int maxCharacters) {
         this(json, apiKey, model, baseUrl, timeoutSeconds, backoffMs, maxCharacters,

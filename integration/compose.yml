@@ -1,0 +1,133 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: paperless
+      POSTGRES_USER: paperless
+      POSTGRES_PASSWORD: integration-only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paperless -d paperless"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    volumes:
+      - postgres-test:/var/lib/postgresql/data
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: paperless
+      RABBITMQ_DEFAULT_PASS: integration-only
+    healthcheck:
+      test: ["CMD", "gosu", "rabbitmq", "rabbitmq-diagnostics", "-q", "ping"]
+      start_period: 20s
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  rustfs:
+    image: rustfs/rustfs:latest
+    volumes:
+      - rustfs-test:/data
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.0
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  gemini-stub:
+    build:
+      context: ..
+      dockerfile: integration/Dockerfile
+    command: ["python", "-u", "gemini_stub.py"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  paperless-rest:
+    build:
+      context: ..
+      dockerfile: paperless-rest/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/paperless
+      DB_USERNAME: paperless
+      DB_PASSWORD: integration-only
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PASSWORD: integration-only
+      RUSTFS_URL: http://rustfs:9000
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      rustfs: {condition: service_started}
+
+  paperless-ocr-worker:
+    build:
+      context: ..
+      dockerfile: paperless-ocr-worker/Dockerfile
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PASSWORD: integration-only
+      RUSTFS_URL: http://rustfs:9000
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+    depends_on:
+      rabbitmq: {condition: service_healthy}
+      elasticsearch: {condition: service_healthy}
+
+  paperless-genai-worker:
+    build:
+      context: ..
+      dockerfile: paperless-genai-worker/Dockerfile
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PASSWORD: integration-only
+      GEMINI_API_KEY: integration-test-key
+      GEMINI_MODEL: integration-test-model
+      GEMINI_TIMEOUT_SECONDS: 10
+      PAPERLESS_GEMINI_BASE_URL: http://gemini-stub:8090
+    depends_on:
+      rabbitmq: {condition: service_healthy}
+      gemini-stub: {condition: service_healthy}
+
+  paperless-batch-worker:
+    build:
+      context: ..
+      dockerfile: paperless-batch-worker/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/paperless
+      DB_USERNAME: paperless
+      DB_PASSWORD: integration-only
+      BATCH_CRON: "*/2 * * * * *"
+      BATCH_ZONE: Europe/Vienna
+    volumes:
+      - batch-test:/data
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  paperless-ui:
+    build:
+      context: ../paperless-ui
+    depends_on:
+      paperless-rest: {condition: service_started}
+
+  tests:
+    build:
+      context: ..
+      dockerfile: integration/Dockerfile
+    profiles: [test]
+    volumes:
+      - batch-test:/data
+
+volumes:
+  postgres-test:
+  rustfs-test:
+  batch-test:

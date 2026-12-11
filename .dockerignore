@@ -7,3 +7,5 @@ semester-project.pdf
 **/node_modules
 **/dist
 **/.angular
+batch-data
+artifacts

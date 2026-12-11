@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<accessLogBatch source="external-portal" batchId="demo-001">
+  <access eventId="event-001" timestamp="2026-12-10T09:30:00Z" documentReference="pentest-report" actor="demo-user" action="VIEW" outcome="SUCCESS"/>
+  <access eventId="event-002" timestamp="2026-12-10T10:00:00+01:00" documentReference="pentest-report" actor="demo-user" action="DOWNLOAD" outcome="SUCCESS"/>
+  <access eventId="event-003" timestamp="2026-12-10T10:15:00Z" documentReference="setup-guide" actor="external-user" action="VIEW" outcome="DENIED"/>
+</accessLogBatch>

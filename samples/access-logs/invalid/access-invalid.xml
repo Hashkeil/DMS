@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<accessLogBatch source="external-portal" batchId="invalid-001">
+  <access eventId="invalid-event" timestamp="not-a-date" documentReference="pentest-report" actor="demo-user" action="DELETE" outcome="SUCCESS"/>
+</accessLogBatch>

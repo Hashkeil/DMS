@@ -20,6 +20,7 @@
         <module>paperless-rest</module>
         <module>paperless-ocr-worker</module>
         <module>paperless-genai-worker</module>
+        <module>paperless-batch-worker</module>
     </modules>
     <properties>
         <java.version>25</java.version>

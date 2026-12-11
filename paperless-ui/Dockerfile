@@ -1,7 +1,7 @@
 FROM node:24-alpine AS build
 WORKDIR /build
 COPY . .
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=secret,id=build_ca if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; npm ci --no-audit --no-fund
 RUN npm test
 RUN npx ng build --configuration production
 

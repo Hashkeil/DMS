@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="identifier"><xs:restriction base="xs:string"><xs:minLength value="1"/><xs:maxLength value="100"/><xs:pattern value="[A-Za-z0-9._-]+"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="label"><xs:restriction base="xs:string"><xs:minLength value="1"/><xs:maxLength value="255"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="action"><xs:restriction base="xs:string"><xs:enumeration value="VIEW"/><xs:enumeration value="DOWNLOAD"/><xs:enumeration value="PRINT"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="outcome"><xs:restriction base="xs:string"><xs:enumeration value="SUCCESS"/><xs:enumeration value="DENIED"/><xs:enumeration value="ERROR"/></xs:restriction></xs:simpleType>
+  <xs:element name="accessLogBatch">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="access" minOccurs="1" maxOccurs="10000">
+          <xs:complexType>
+            <xs:attribute name="eventId" type="identifier" use="required"/>
+            <xs:attribute name="timestamp" type="xs:dateTime" use="required"/>
+            <xs:attribute name="documentReference" type="label" use="required"/>
+            <xs:attribute name="actor" type="label" use="required"/>
+            <xs:attribute name="action" type="action" use="required"/>
+            <xs:attribute name="outcome" type="outcome" use="required"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="source" type="identifier" use="required"/>
+      <xs:attribute name="batchId" type="identifier" use="required"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>
